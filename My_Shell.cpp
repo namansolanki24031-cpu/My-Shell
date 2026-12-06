@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <sys/wait.h>
 #include <cstdio>
+#include <fcntl.h>
 
 using namespace std;
 
@@ -43,12 +44,11 @@ vector<string> tokenize(string &command)
 
 void executeSmallestCmd(vector<string> &cmd)
 {
-    // over here we will take care of > f1 , >> f1 , < f1
+    // over here we will take care redirects  > f1 , >> f1 , < f1
     // c1 > f1 means overwrite f1 with output of c1
     // c1 >> f1 means append f1 with output of c1
     // c1 < f1 take input from f1
 
-    // here this means like
     // c1 >> f1 < f2
     // then executale is just c1 and we take care of >> , <
     vector<string> executable;
@@ -61,7 +61,7 @@ void executeSmallestCmd(vector<string> &cmd)
         if (cmd[i] == ">>")
         {
             // open the file and make the stdout point to this file with O_APPEND
-            int fd = open(cmd[i + 1], O_WRONLY | O_CREAT | O_APPEND, 0644);
+            int fd = open(cmd[i + 1].c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
             dup2(fd, 1); // stdout -> out.txt
             close(fd);
             i += 2;
@@ -69,7 +69,7 @@ void executeSmallestCmd(vector<string> &cmd)
         else if (cmd[i] == ">")
         {
             // open the file and make the stdout point to this file
-            int fd = open(cmd[i + 1], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            int fd = open(cmd[i + 1].c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
             dup2(fd, 1); // stdout -> out.txt
             close(fd);
             i += 2;
@@ -77,7 +77,7 @@ void executeSmallestCmd(vector<string> &cmd)
         else if (cmd[i] == "<")
         {
             // open the file and make the stdin point to this file
-            int fd = open(cmd[i + 1], O_RDONLY);
+            int fd = open(cmd[i + 1].c_str(), O_RDONLY);
             dup2(fd, 0); // stdin <- in.txt
             close(fd);
             i += 2;
@@ -85,6 +85,7 @@ void executeSmallestCmd(vector<string> &cmd)
         else
         {
             executable.push_back(cmd[i]);
+            i++;
         }
     }
 
@@ -95,7 +96,9 @@ void executeSmallestCmd(vector<string> &cmd)
 
     // iterator over args
     int it = 0;
-    for (auto s : executable)
+
+    // &s is important here since of pointer and not copy
+    for (auto &s : executable)
     {
         args[it] = (char *)s.c_str();
         it++;
@@ -126,6 +129,12 @@ int main()
         string command;
         getline(cin, command);
 
+        // check if command is exit
+        if (command == "exit")
+        {
+            break;
+        }
+
         // parse the command into words using tokenize in Parse.cpp
         vector<string> words = tokenize(command);
 
@@ -142,7 +151,7 @@ int main()
         */
 
         // so now my idea is to break at only ( && , || ) and call them partition
-        // then break the partitions on | and then we will only be left with simple singel commands
+        // then break the partitions on | and then we will only be left with simple single commands
         /*
             c1 >> f1 | c2 | c3 && c4 && c5
 
@@ -180,10 +189,12 @@ int main()
             if (left - 1 > 0 && words[left - 1] == "&&" && prevExitStatus != 0)
             {
                 left = right + 1;
+                continue;
             }
             else if (left - 1 > 0 && words[left - 1] == "||" && prevExitStatus == 0)
             {
                 left = right + 1;
+                continue;
             }
 
             // else all cases we execute
@@ -213,27 +224,60 @@ int main()
                     smallestCmd.push_back(words[i]);
                 }
 
-                // execute the smallest cmd
-                pid_t pid = fork();
-
-                if (pid == 0)
+                // deal with it if it is *cd* since we cant do cd in child
+                if (smallestCmd[0] == "cd")
                 {
-                    executeSmallestCmd(smallestCmd);
+                    // cd was typed: do it in the shell itself, no fork
+
+                    const char *dir;
+                    if (smallestCmd.size() > 1)
+                    {
+                        dir = smallestCmd[1].c_str(); // cd src
+                    }
+                    else
+                    {
+                        dir = getenv("HOME"); // plain "cd" goes home
+                    }
+
+                    if (dir == NULL || chdir(dir) != 0)
+                    {
+                        perror("cd");       // e.g. "cd: No such file or directory"
+                        prevExitStatus = 1; // failed, so && and || can see it
+                    }
+                    else
+                    {
+                        prevExitStatus = 0; // worked
+                    }
                 }
+                else
+                {
+                    // execute the smallest cmd which is not *cd*
 
-                // update the previous ExitStatus
-                int statusLast;
+                    pid_t pid = fork();
 
-                wait(&statusLast);
+                    if (pid == 0)
+                    {
+                        // inside child
+                        executeSmallestCmd(smallestCmd);
+                    }
+                    else
+                    {
+                        // inside parent
+                        // update the previous ExitStatus
+                        int statusLast;
 
-                prevExitStatus = statusLast;
+                        wait(&statusLast);
+
+                        prevExitStatus = statusLast;
+                    }
+                }
             }
             else
             {
                 // pipe case
 
                 // create an array to store all the pipes
-                int pipes[pipeCnt][2]; //
+                int pipes[pipeCnt][2];
 
                 for (int i = 0; i < pipeCnt; i++)
                 {
@@ -242,13 +286,15 @@ int main()
 
                 // now lets start implimenting the smallest executable commands
                 vector<string> smallestCmd;
-                // we need this to check like which pipe we are on since
+
+                // we need this to check like which command we are on since
                 // 3 cases
                 /*
-                    1) first pipe we only joint the write end
-                    2) middle pipe we join both ends
-                    3) end pipe we only join the read end
+                    1) first command we only joint the write end
+                    2) middle command we join both ends
+                    3) end command we only join the read end
                 */
+                // this is a command counter
                 int counter = 0;
 
                 // status to store the status of the last command in the pipe
@@ -261,9 +307,13 @@ int main()
                     {
                         smallestCmd.push_back(words[i]);
                     }
-                    else
+
+                    // now execute the commands
+                    if (words[i] == "|" || i == right - 1)
                     {
+                        // increase the command counter
                         counter++;
+
                         // now execute the command
                         pid_t pid = fork();
 
@@ -274,18 +324,32 @@ int main()
                             {
                                 // first pipe
                                 // use dup2(old fd , new fd) makes new fd point to the old fd
+                                // join only stdout
                                 dup2(pipes[counter - 1][1], 1);
                             }
-                            else if (couter == pipesCnt)
+                            else if (counter == pipeCnt + 1)
                             {
                                 // end pipe
-                                dup2(pipes[counter - 1][0], 0);
+                                // join only stdin
+                                dup2(pipes[counter - 2][0], 0);
                             }
                             else
                             {
                                 // middle pipes
+                                // join both stdin and stdout
                                 dup2(pipes[counter - 2][0], 0);
                                 dup2(pipes[counter - 1][1], 1);
+                            }
+
+                            // then close EVERY pipe end (the dup2 copies on fd 0 and 1 stay open)
+                            /*
+                                this is important as i checked on Claude that if like u keep some write end opened
+                                then The reader End like wont find EOF and problem so better to close
+                            */
+                            for (int j = 0; j < pipeCnt; j++)
+                            {
+                                close(pipes[j][0]);
+                                close(pipes[j][1]);
                             }
 
                             // execute the command
@@ -295,6 +359,24 @@ int main()
                         {
                             // now we are in parent
                             wait(&statusLast);
+
+                            /*
+                                parent: close what this command was using, BEFORE the next fork
+                                this is needed since the next guy if he reads form READ END then if someone holds the WRITE END
+                                 which is this parent so it wont find EOF
+                            */
+
+                            if (counter < pipeCnt)
+                            {
+                                close(pipes[counter][1]); // write end of the pipe it writes into
+                            }
+                            if (counter > 0)
+                            {
+                                close(pipes[counter - 1][0]); // read end of the pipe it reads from
+                            }
+
+                            // clear the cmd
+                            smallestCmd = {};
                         }
                     }
                 }
@@ -307,7 +389,5 @@ int main()
             left = right + 1;
         }
     }
-
-    // then execute it in parts
     return 0;
 }
