@@ -6,35 +6,132 @@
 
 using namespace std;
 
-#include "Parse.hpp"
+// this breaks the string at spaces and gives back string of words
+vector<string> tokenize(string &command)
+{
+    vector<string> words;
 
-// void print(vector<string>& words){
-//     for(auto &i : words){
-//         cout << i << endl;
-//     }
-// }
+    int n = command.size();
 
-int main(){
+    // iterator in the string
+    int i = 0;
+
+    while (i < n)
+    {
+        if (command[i] == ' ')
+        {
+            // if empty skip
+            i++;
+        }
+        else
+        {
+            // found first char of a word stop and get this word
+            string w = "";
+
+            while (i < n && command[i] != ' ')
+            {
+                w += command[i];
+                i++;
+            }
+
+            words.push_back(w);
+        }
+    }
+
+    return words;
+}
+
+void executeSmallestCmd(vector<string> &cmd)
+{
+    // over here we will take care of > f1 , >> f1 , < f1
+    // c1 > f1 means overwrite f1 with output of c1
+    // c1 >> f1 means append f1 with output of c1
+    // c1 < f1 take input from f1
+
+    // here this means like
+    // c1 >> f1 < f2
+    // then executale is just c1 and we take care of >> , <
+    vector<string> executable;
+    int n = cmd.size();
+
+    // iterator over cmd
+    int i = 0;
+    while (i < n)
+    {
+        if (cmd[i] == ">>")
+        {
+            // open the file and make the stdout point to this file with O_APPEND
+            int fd = open(cmd[i + 1], O_WRONLY | O_CREAT | O_APPEND, 0644);
+            dup2(fd, 1); // stdout -> out.txt
+            close(fd);
+            i += 2;
+        }
+        else if (cmd[i] == ">")
+        {
+            // open the file and make the stdout point to this file
+            int fd = open(cmd[i + 1], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            dup2(fd, 1); // stdout -> out.txt
+            close(fd);
+            i += 2;
+        }
+        else if (cmd[i] == "<")
+        {
+            // open the file and make the stdin point to this file
+            int fd = open(cmd[i + 1], O_RDONLY);
+            dup2(fd, 0); // stdin <- in.txt
+            close(fd);
+            i += 2;
+        }
+        else
+        {
+            executable.push_back(cmd[i]);
+        }
+    }
+
+    // now execute the cmd left
+    // we cant use execlp since it requires that we know the arguments before hand
+    // so we will use execvp in this case
+    char *args[executable.size() + 1];
+
+    // iterator over args
+    int it = 0;
+    for (auto s : executable)
+    {
+        args[it] = (char *)s.c_str();
+        it++;
+    }
+
+    args[it] = NULL;
+
+    execvp(args[0], args);
+    // some error occured
+    exit(1);
+}
+
+int main()
+{
     // take command parse and then execute
-    while(true){
-        // Get the current directory to print it 
+    while (true)
+    {
+        // Get the current directory to print it
         char cwd[PATH_MAX];
-        if(getcwd(cwd,sizeof(cwd))==NULL){
+        if (getcwd(cwd, sizeof(cwd)) == NULL)
+        {
             cout << "Error : Couldn't find CWD" << endl;
         }
         // print the cwd just like normal shell
         cout << cwd << "$ ";
-        
+
         // take command as input
         string command;
-        getline(cin,command);
+        getline(cin, command);
 
         // parse the command into words using tokenize in Parse.cpp
         vector<string> words = tokenize(command);
 
         // the break commands ( metacharacters | operators ) i will be implimenting are
         /*
-            |  , > , < , >> , && , || 
+            |  , > , < , >> , && , ||
 
             Precedence
 
@@ -43,7 +140,7 @@ int main(){
              2	                  |	          commands into a pipeline
              3	                 && ||	      pipelines into a conditional list
         */
-        
+
         // so now my idea is to break at only ( && , || ) and call them partition
         // then break the partitions on | and then we will only be left with simple singel commands
         /*
@@ -57,41 +154,134 @@ int main(){
             c'1 : c1 >> f1
             c'2 : c2
             c'3 : c3
-            
+
             this way we can solve it
         */
-        
+
         // iterator over words
         int left = 0;
-        
+
         // we will keep going until we haven't executed the command
-        while(left < words.size()){
+        while (left < words.size())
+        {
             // look out for partition first
             int right = left;
-            
+
             // stop when we find the end of the partition
-            while(right<words.size() && words[right]!="&&" && words[right]!="||"){
+            while (right < words.size() && words[right] != "&&" && words[right] != "||")
+            {
                 right++;
             }
-            
-            // now we gotta break the partitions based on | and then we will get the smallest possible commands which can be executed
-            int cntPipes = 0;
-            // also create an array for pipe Positions which we will use later to execute smallest commands
-            vector<int> pipePos;
 
-            for(int k=left;k<right;k++){
-                if(words[k]=="|"){
-                    cntPipes++;
-                    pipePos.push_back(k);
+            // now we gotta break the partitions based on | and then we will get the smallest possible commands which can be executed
+
+            // calculate all the pipes first
+            int pipeCnt = 0;
+
+            for (int k = left; k < right; k++)
+            {
+                if (words[k] == "|")
+                {
+                    pipeCnt++;
                 }
             }
 
-            
+            // deal with pipe vs no pipe case
+            if (pipeCnt == 0)
+            {
+                // no pipe case
+                // get the smallest cmd
+                vector<string> smallestCmd;
 
+                for (int i = left; i < right; i++)
+                {
+                    smallestCmd.push_back(words[i]);
+                }
+
+                // execute the smallest cmd
+                pid_t pid = fork();
+
+                if (pid == 0)
+                {
+                    executeSmallestCmd(smallestCmd);
+                }
+            }
+            else
+            {
+                // pipe case
+
+                // create an array to store all the pipes
+                int pipes[pipeCnt][2]; //
+
+                for (int i = 0; i < pipeCnt; i++)
+                {
+                    pipe(pipes[i]);
+                }
+
+                // now lets start implimenting the smallest executable commands
+                vector<string> smallestCmd;
+                // we need this to check like which pipe we are on since
+                // 3 cases
+                /*
+                    1) first pipe we only joint the write end
+                    2) middle pipe we join both ends
+                    3) end pipe we only join the read end
+                */
+                int counter = 0;
+
+                // status to store the status of the last command in the pipe
+                int statusLast = 0;
+
+                for (int i = left; i < right; i++)
+                {
+                    // store the commands until we get the pipe
+                    if (words[i] != "|")
+                    {
+                        smallestCmd.push_back(words[i]);
+                    }
+                    else
+                    {
+                        counter++;
+                        // now execute the command
+                        pid_t pid = fork();
+
+                        if (pid == 0)
+                        {
+                            // we are in child
+                            if (counter == 1)
+                            {
+                                // first pipe
+                                // use dup2(old fd , new fd) makes new fd point to the old fd
+                                dup2(pipes[counter - 1][1], 1);
+                            }
+                            else if (couter == pipesCnt)
+                            {
+                                // end pipe
+                                dup2(pipes[counter - 1][0], 0);
+                            }
+                            else
+                            {
+                                // middle pipes
+                                dup2(pipes[counter - 2][0], 0);
+                                dup2(pipes[counter - 1][1], 1);
+                            }
+
+                            // execute the command
+                            executeSmallestCmd(smallestCmd);
+                        }
+                        else{
+                            // now we are in parent
+                            wait(&statusLast);
+                        }
+                    }
+                }
+
+                // now we have to deal with && and || 
+                
+            }
         }
-        
     }
 
-    // then execute it in parts 
+    // then execute it in parts
     return 0;
 }
