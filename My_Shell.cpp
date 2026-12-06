@@ -255,7 +255,14 @@ int main()
 
                     pid_t pid = fork();
 
-                    if (pid == 0)
+                    // check for error on fork
+                    if (pid < 0)
+                    {
+                        // then whole pipe failed
+                        perror("fork");
+                        prevExitStatus = 1;
+                    }
+                    else if (pid == 0)
                     {
                         // inside child
                         executeSmallestCmd(smallestCmd);
@@ -317,6 +324,23 @@ int main()
                         // now execute the command
                         pid_t pid = fork();
 
+                        // check for error on fork
+                        if (pid < 0)
+                        {
+                            // then whole pipe failed
+                            perror("fork");
+                            statusLast = 1;
+
+                            // close them specifically otherwise they will remain open forever
+                            for (int j = 0; j < pipeCnt; j++) // close every pipe end in the parent
+                            {
+                                close(pipes[j][0]);
+                                close(pipes[j][1]);
+                            }
+                            
+                            break;
+                        }
+
                         if (pid == 0)
                         {
                             // we are in child
@@ -366,13 +390,13 @@ int main()
                                  which is this parent so it wont find EOF
                             */
 
-                            if (counter < pipeCnt)
+                            if (counter <= pipeCnt)
                             {
-                                close(pipes[counter][1]); // write end of the pipe it writes into
+                                close(pipes[counter - 1][1]); // write end of the pipe it writes into
                             }
-                            if (counter > 0)
+                            if (counter > 1)
                             {
-                                close(pipes[counter - 1][0]); // read end of the pipe it reads from
+                                close(pipes[counter - 2][0]); // read end of the pipe it reads from
                             }
 
                             // clear the cmd
