@@ -160,6 +160,9 @@ int main()
 
         // iterator over words
         int left = 0;
+        // we will also need the exit status of the like previous command like (c1 >> f1 | c2 | c3)
+        // so that we can decide according to && or || and exitstatus to execute the current part or not
+        int prevExitStatus = 0;
 
         // we will keep going until we haven't executed the command
         while (left < words.size())
@@ -172,6 +175,18 @@ int main()
             {
                 right++;
             }
+
+            // check now according the previous Exit Status and the current connective that is && or || that we we should execute this or not
+            if (left - 1 > 0 && words[left - 1] == "&&" && prevExitStatus != 0)
+            {
+                left = right + 1;
+            }
+            else if (left - 1 > 0 && words[left - 1] == "||" && prevExitStatus == 0)
+            {
+                left = right + 1;
+            }
+
+            // else all cases we execute
 
             // now we gotta break the partitions based on | and then we will get the smallest possible commands which can be executed
 
@@ -205,6 +220,13 @@ int main()
                 {
                     executeSmallestCmd(smallestCmd);
                 }
+
+                // update the previous ExitStatus
+                int statusLast;
+
+                wait(&statusLast);
+
+                prevExitStatus = statusLast;
             }
             else
             {
@@ -269,16 +291,20 @@ int main()
                             // execute the command
                             executeSmallestCmd(smallestCmd);
                         }
-                        else{
+                        else
+                        {
                             // now we are in parent
                             wait(&statusLast);
                         }
                     }
                 }
 
-                // now we have to deal with && and || 
-                
+                // update the previous exitStatus
+                prevExitStatus = statusLast;
             }
+
+            // update the left pointer
+            left = right + 1;
         }
     }
 
