@@ -1,11 +1,172 @@
 #include <bits/stdc++.h>
+// contains all the sycalls of linux like fork(),exec() etc.
 #include <unistd.h>
+// needed this for PATH_MAX
 #include <limits.h>
+// needed for wait() and waitpid()
 #include <sys/wait.h>
+// needed for perror()
 #include <cstdio>
+// needed this for O_WRONLY | O_CREAT | O_APPEND
 #include <fcntl.h>
 
 using namespace std;
+
+// this stores all the sentences to command matching in a file
+vector<vector<string>> englishToCmd;
+string dbPath;
+
+// defining it
+vector<string> tokenize(string &command);
+
+// removes spaces, tabs and \r from both ends of a string
+string trim(const string &s)
+{
+    // find position of first character on the line
+    size_t a = s.find_first_not_of(" \t\r");
+
+    // if not found return ""
+    if (a == string::npos)
+        return "";
+
+    // find position of last character on the line
+    size_t b = s.find_last_not_of(" \t\r");
+
+    // return the substring
+    return s.substr(a, b - a + 1);
+}
+
+// reads the whole database into englishToCmd, returns false if the file can't be opened
+void loadDataBase(const string &path)
+{
+    ifstream in(path);
+    if (!in)
+    {
+        cerr << "Couldn't open " << path << endl;
+        return;
+    }
+
+    string line;
+    while (getline(in, line))
+    {
+        line = trim(line);
+        if (line.empty() || line[0] == '#')
+            continue; // skip blank lines and comments
+
+        size_t pos = line.find(" -> "); // split at the FIRST " -> "
+        if (pos == string::npos)
+            continue; // not a valid line, skip it
+
+        string sentence = trim(line.substr(0, pos));
+        string command = trim(line.substr(pos + 4)); // +4 = length of " -> "
+        if (sentence.empty() || command.empty())
+            continue;
+
+        englishToCmd.push_back({sentence, command});
+    }
+}
+
+// replaces every 'from' inside s with 'to'
+string replaceAll(string s, const string &from, const string &to)
+{
+    size_t pos = 0;
+    while ((pos = s.find(from, pos)) != string::npos)
+    {
+        s.replace(pos, from.size(), to);
+        pos += to.size();
+    }
+    return s;
+}
+
+// matches with every sentence in the DataBase and returns command related to most closest matching sentence
+vector<string> dataBaseMatching(vector<string> &words)
+{
+    // we will be doing position by position matching (its kinda restrictive i know but it is better than guessing)
+
+    // go through every sentence tokenize it and then check for matching
+    for (int r = (int)englishToCmd.size() - 1; r >= 0; r--)
+    {
+        auto &i = englishToCmd[r];
+        vector<string> temp = tokenize(i[0]);
+
+        // we use this to keep track of matched slots
+        // like {dir} , {fileName} etc
+        unordered_map<string, string> m;
+
+        bool matching = true;
+
+        // we only return when we have full matching
+        if (words.size() == temp.size())
+        {
+            for (int j = 0; j < temp.size(); j++)
+            {
+                if (temp[j] == words[j])
+                {
+                    continue;
+                }
+                else if (temp[j][0] == '{')
+                {
+                    m[temp[j]] = words[j];
+                }
+                else
+                {
+                    matching = false;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            matching = false;
+        }
+
+        // check if matching happened
+        if (matching)
+        {
+            string cmd = i[1];
+            // fill the slots by text replacement, so ./{file} and *.{ext} work too
+            for (auto &p : m)
+            {
+                cmd = replaceAll(cmd, p.first, p.second);
+            }
+
+            return tokenize(cmd);
+        }
+    }
+
+    // if no matching return emtpy string
+    return {};
+}
+
+// joins words with single spaces: {"show","me","files"} -> "show me files"
+string join(const vector<string> &w)
+{
+    string s;
+    for (int i = 0; i < w.size(); i++)
+    {
+        if (i > 0)
+            s += " ";
+        s += w[i];
+    }
+    return s;
+}
+
+// saves one "sentence -> command" line to the file and to memory
+void learnCommand(const string &sentence, const string &cmd)
+{
+    // remember it now, so it works without restarting the shell
+    englishToCmd.push_back({sentence, cmd});
+
+    // ios::app = open for appending at the end of the file
+    ofstream out(dbPath, ios::app);
+    if (!out)
+    {
+        cerr << "Couldn't save to " << dbPath << endl;
+        return;
+    }
+
+    out << sentence << " -> " << cmd << "\n";
+}
 
 // this breaks the string at spaces and gives back string of words
 vector<string> tokenize(string &command)
@@ -113,6 +274,14 @@ void executeSmallestCmd(vector<string> &cmd)
 
 int main()
 {
+    // lets store the absolute path to DB
+    char start[PATH_MAX];
+    getcwd(start, sizeof(start));
+    dbPath = string(start) + "/DataBase.txt";
+
+    // load the DataBase at the Start
+    loadDataBase(dbPath);
+
     // take command parse and then execute
     while (true)
     {
@@ -137,6 +306,65 @@ int main()
 
         // parse the command into words using tokenize in Parse.cpp
         vector<string> words = tokenize(command);
+
+        // ********************************************
+        // if words[0] == ask then we are using normal english language
+        // user just pressed Enter, nothing to do
+        if (words.empty())
+            continue;
+
+        if (words[0] == "ask")
+        {
+            // everything after "ask"  (vectors have no substr, so we build it from iterators)
+            vector<string> sentence(words.begin() + 1, words.end());
+
+            if (sentence.empty())
+            {
+                cout << "Type a sentence after ask" << endl;
+                continue;
+            }
+
+            vector<string> guessCmd = dataBaseMatching(sentence);
+
+            if (!guessCmd.empty())
+            {
+                cout << "The Command which was Matched is : " << join(guessCmd) << endl;
+                cout << "Is This the Command You Wanted (Yes / No) : ";
+
+                string resp;
+                getline(cin, resp); // getline, not cin >>, so no newline is left in the buffer
+
+                if (resp == "Yes" || resp == "yes" || resp == "y")
+                {
+                    words = guessCmd; // run the matched command
+                }
+                else
+                {
+                    guessCmd.clear(); // wrong guess, go to the learning part below
+                }
+            }
+
+            // either nothing matched, or the user said No
+            if (guessCmd.empty())
+            {
+                cout << "Nothing Matched." << endl;
+                cout << "Type the command you actually meant : ";
+                string actual;
+                getline(cin, actual);
+                actual = trim(actual);
+
+                if (actual.empty())
+                    continue; // nothing typed, give up
+
+                // store:  show me the files -> ls -l
+                learnCommand(join(sentence), actual);
+
+                // and run what they typed
+                words = tokenize(actual);
+            }
+        }
+
+        // ********************************************
 
         // the break commands ( metacharacters | operators ) i will be implimenting are
         /*
@@ -337,7 +565,7 @@ int main()
                                 close(pipes[j][0]);
                                 close(pipes[j][1]);
                             }
-                            
+
                             break;
                         }
 

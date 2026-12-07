@@ -1,0 +1,391 @@
+# ============================================================================
+#  DataBase.txt  -  sentence -> command examples for the "ask" feature
+#
+#  FORMAT      one example per line:    sentence -> command
+#              split each line at the FIRST " -> " (space, dash, greater-than, space)
+#              lines that are empty or start with # are ignored
+#
+#  SLOTS       words in {curly braces} stand for ONE value the user types:
+#                {file} {file2} {file3}   file names           (notes.txt)
+#                {dir}  {dir2}            folder names         (src)
+#                {n}                      a number             (5)
+#                {word}                   a word to search for (error)
+#                {ext}                    a file type          (cpp)
+#                {text}                   free text            (hello world)
+#              the names are only for readability; when matching, a slot is
+#              a blank that gets filled with what the user really typed
+#
+#  RULES       sentences are lowercase, with no punctuation
+#              commands only use what the shell supports: | , && , || , > , >> , <
+#              (no quotes, no ; and no * expansion; find does its own * matching)
+#              learned examples are appended at the bottom of this file
+# ============================================================================
+
+
+# ---------------------------------------------------------------- where am i
+where am i -> pwd
+what is the current directory -> pwd
+show current directory -> pwd
+print working directory -> pwd
+which folder am i in -> pwd
+show my location -> pwd
+show current path -> pwd
+tell me the current folder -> pwd
+
+# ------------------------------------------------------------ change folders
+go to {dir} -> cd {dir}
+change directory to {dir} -> cd {dir}
+open folder {dir} -> cd {dir}
+enter {dir} -> cd {dir}
+navigate to {dir} -> cd {dir}
+cd into {dir} -> cd {dir}
+switch to folder {dir} -> cd {dir}
+go back -> cd ..
+go up -> cd ..
+go up one folder -> cd ..
+go to parent directory -> cd ..
+move up one level -> cd ..
+go home -> cd
+go to home directory -> cd
+take me home -> cd
+go to root -> cd /
+go to temp folder -> cd /tmp
+go to {dir} and list files -> cd {dir} && ls
+go to {dir} and show files -> cd {dir} && ls
+enter {dir} and show where i am -> cd {dir} && pwd
+
+# ------------------------------------------------------------- list contents
+list files -> ls
+show files -> ls
+what files are here -> ls
+what is in this folder -> ls
+show me what is in this directory -> ls
+display files -> ls
+see files -> ls
+list directory contents -> ls
+list files in {dir} -> ls {dir}
+show files in {dir} -> ls {dir}
+what is inside folder {dir} -> ls {dir}
+show contents of folder {dir} -> ls {dir}
+list files in detail -> ls -l
+show detailed file list -> ls -l
+list files with sizes -> ls -lh
+list files with details and readable sizes -> ls -lh
+show hidden files -> ls -a
+list hidden files -> ls -a
+list files including hidden ones -> ls -la
+show everything including hidden files with details -> ls -la
+list files sorted by size -> ls -lS
+show biggest files first -> ls -lS
+show smallest files first -> ls -lSr
+list files sorted by time -> ls -lt
+show newest files first -> ls -lt
+show oldest files first -> ls -ltr
+show recently modified files -> ls -lt
+what is the latest file -> ls -t | head -n 1
+show last modified file -> ls -t | head -n 1
+list files in reverse order -> ls -r
+list files recursively -> ls -R
+show files in all subfolders -> ls -R
+show only folders -> find . -maxdepth 1 -type d
+list only folders -> find . -maxdepth 1 -type d
+show only files -> find . -maxdepth 1 -type f
+list only files -> find . -maxdepth 1 -type f
+list {ext} files -> find . -maxdepth 1 -name *.{ext}
+show {ext} files -> find . -maxdepth 1 -name *.{ext}
+show me all the {ext} files here -> find . -maxdepth 1 -name *.{ext}
+
+# --------------------------------------------------------------- count files
+how many files are here -> ls | wc -l
+count files in this folder -> ls | wc -l
+count the files -> ls | wc -l
+count files in {dir} -> ls {dir} | wc -l
+how many files are in folder {dir} -> ls {dir} | wc -l
+how many {ext} files are here -> find . -maxdepth 1 -name *.{ext} | wc -l
+count {ext} files -> find . -maxdepth 1 -name *.{ext} | wc -l
+how many files are there in total -> find . -type f | wc -l
+count all files including subfolders -> find . -type f | wc -l
+how many folders are here -> find . -maxdepth 1 -type d | wc -l
+
+# -------------------------------------------------------------- find things
+find {file} -> find . -name {file}
+where is {file} -> find . -name {file}
+locate {file} -> find . -name {file}
+search for file {file} -> find . -name {file}
+find file named {file} -> find . -name {file}
+find folder named {dir} -> find . -type d -name {dir}
+where is folder {dir} -> find . -type d -name {dir}
+find {ext} files -> find . -name *.{ext}
+find all {ext} files -> find . -name *.{ext}
+search for {ext} files in all folders -> find . -name *.{ext}
+find all {ext} files recursively -> find . -name *.{ext}
+find empty files -> find . -empty -type f
+find empty folders -> find . -empty -type d
+find large files -> find . -size +1M
+find files bigger than {n} mb -> find . -size +{n}M
+find files modified today -> find . -mtime -1
+find recently changed files -> find . -mtime -1
+find files changed in last {n} days -> find . -mtime -{n}
+check if {file} exists -> ls {file}
+does {file} exist -> ls {file}
+is there a file called {file} -> ls {file}
+does folder {dir} exist -> ls -d {dir}
+
+# ---------------------------------------------------------- create folders
+make folder {dir} -> mkdir {dir}
+create folder {dir} -> mkdir {dir}
+create directory {dir} -> mkdir {dir}
+make a new directory called {dir} -> mkdir {dir}
+create a folder named {dir} -> mkdir {dir}
+new folder {dir} -> mkdir {dir}
+create nested folders {dir} -> mkdir -p {dir}
+make folders {dir} including parents -> mkdir -p {dir}
+make folder {dir} and go into it -> mkdir {dir} && cd {dir}
+create folder {dir} and enter it -> mkdir {dir} && cd {dir}
+create folder {dir} then open it -> mkdir {dir} && cd {dir}
+make directory {dir} and show files -> mkdir {dir} && ls
+create folder {dir} and file {file} inside it -> mkdir {dir} && touch {dir}/{file}
+
+# ------------------------------------------------------------ create files
+create file {file} -> touch {file}
+make file {file} -> touch {file}
+create a new file called {file} -> touch {file}
+make an empty file named {file} -> touch {file}
+new file {file} -> touch {file}
+touch {file} -> touch {file}
+create file {file} and show files -> touch {file} && ls
+write {text} to {file} -> echo {text} > {file}
+save {text} in {file} -> echo {text} > {file}
+put {text} into {file} -> echo {text} > {file}
+append {text} to {file} -> echo {text} >> {file}
+add {text} to end of {file} -> echo {text} >> {file}
+add line {text} to {file} -> echo {text} >> {file}
+say {text} -> echo {text}
+print {text} -> echo {text}
+echo {text} -> echo {text}
+display message {text} -> echo {text}
+
+# ------------------------------------------------------------------- delete
+delete {file} -> rm {file}
+remove {file} -> rm {file}
+erase {file} -> rm {file}
+get rid of {file} -> rm {file}
+trash {file} -> rm {file}
+delete file {file} -> rm {file}
+remove the file {file} -> rm {file}
+delete {file} but ask first -> rm -i {file}
+remove {file} with confirmation -> rm -i {file}
+delete folder {dir} -> rm -r {dir}
+remove folder {dir} -> rm -r {dir}
+delete directory {dir} and everything inside -> rm -r {dir}
+remove directory {dir} -> rm -r {dir}
+delete empty folder {dir} -> rmdir {dir}
+remove empty directory {dir} -> rmdir {dir}
+delete all {ext} files -> find . -maxdepth 1 -name *.{ext} -delete
+remove all {ext} files -> find . -maxdepth 1 -name *.{ext} -delete
+
+# ------------------------------------------------------------ copy and move
+copy {file} to {file2} -> cp {file} {file2}
+make a copy of {file} called {file2} -> cp {file} {file2}
+duplicate {file} as {file2} -> cp {file} {file2}
+copy {file} into folder {dir} -> cp {file} {dir}
+backup {file} -> cp {file} {file}.bak
+make a backup of {file} -> cp {file} {file}.bak
+copy folder {dir} to {dir2} -> cp -r {dir} {dir2}
+copy directory {dir} into {dir2} -> cp -r {dir} {dir2}
+copy {file} to {file2} and show files -> cp {file} {file2} && ls
+move {file} to folder {dir} -> mv {file} {dir}
+move {file} into folder {dir} -> mv {file} {dir}
+rename {file} to {file2} -> mv {file} {file2}
+change name of {file} to {file2} -> mv {file} {file2}
+rename folder {dir} to {dir2} -> mv {dir} {dir2}
+
+# ---------------------------------------------------------------- read files
+show {file} -> cat {file}
+read {file} -> cat {file}
+display {file} -> cat {file}
+print contents of {file} -> cat {file}
+show contents of {file} -> cat {file}
+what is inside file {file} -> cat {file}
+open {file} -> cat {file}
+view {file} -> cat {file}
+cat {file} -> cat {file}
+show {file} with line numbers -> cat -n {file}
+number the lines of {file} -> cat -n {file}
+show first {n} lines of {file} -> head -n {n} {file}
+show top {n} lines of {file} -> head -n {n} {file}
+show head of {file} -> head {file}
+show beginning of {file} -> head {file}
+show first line of {file} -> head -n 1 {file}
+show last {n} lines of {file} -> tail -n {n} {file}
+show bottom {n} lines of {file} -> tail -n {n} {file}
+show end of {file} -> tail {file}
+show tail of {file} -> tail {file}
+show last line of {file} -> tail -n 1 {file}
+follow {file} live -> tail -f {file}
+show line {n} of {file} -> head -n {n} {file} | tail -n 1
+browse {file} page by page -> less {file}
+show {file} one page at a time -> less {file}
+show {file} from bottom to top -> tac {file}
+
+# --------------------------------------------------------- count in a file
+count lines in {file} -> wc -l {file}
+how many lines are in {file} -> wc -l {file}
+number of lines in {file} -> wc -l {file}
+count lines of code in {file} -> wc -l {file}
+count words in {file} -> wc -w {file}
+how many words are in {file} -> wc -w {file}
+count characters in {file} -> wc -c {file}
+how many characters are in {file} -> wc -c {file}
+count lines words and characters in {file} -> wc {file}
+how big is {file} -> ls -lh {file}
+show size of {file} -> ls -lh {file}
+what is the size of {file} -> ls -lh {file}
+
+# -------------------------------------------------------- search inside files
+search for {word} in {file} -> grep -n {word} {file}
+find {word} in {file} -> grep -n {word} {file}
+look for {word} in {file} -> grep -n {word} {file}
+grep {word} in {file} -> grep -n {word} {file}
+show lines containing {word} in {file} -> grep -n {word} {file}
+which lines have {word} in {file} -> grep -n {word} {file}
+search for {word} in {file} ignoring case -> grep -ni {word} {file}
+find {word} in {file} ignore case -> grep -ni {word} {file}
+count how many times {word} appears in {file} -> grep -c {word} {file}
+how many lines contain {word} in {file} -> grep -c {word} {file}
+show lines without {word} in {file} -> grep -v {word} {file}
+search for {word} in all files -> grep -rn {word} .
+find {word} in all files -> grep -rn {word} .
+search for {word} everywhere -> grep -rn {word} .
+search for {word} in folder {dir} -> grep -rn {word} {dir}
+find {word} in all {ext} files -> grep -rn --include=*.{ext} {word} .
+which files contain {word} -> grep -rl {word} .
+list files containing {word} -> grep -rl {word} .
+
+# ---------------------------------------------------------- sort and unique
+sort {file} -> sort {file}
+sort lines of {file} -> sort {file}
+sort {file} in reverse -> sort -r {file}
+sort {file} numerically -> sort -n {file}
+remove duplicate lines from {file} -> sort {file} | uniq
+show unique lines of {file} -> sort {file} | uniq
+count duplicate lines in {file} -> sort {file} | uniq -c
+show repeated lines in {file} -> sort {file} | uniq -d
+sort {file} and save to {file2} -> sort {file} > {file2}
+sort {file} and show first {n} lines -> sort {file} | head -n {n}
+show most common lines in {file} -> sort {file} | uniq -c | sort -rn | head -n 10
+
+# ------------------------------------------------------- compare and combine
+compare {file} and {file2} -> diff {file} {file2}
+show difference between {file} and {file2} -> diff {file} {file2}
+are {file} and {file2} the same -> cmp {file} {file2}
+join {file} and {file2} -> cat {file} {file2}
+merge {file} and {file2} into {file3} -> cat {file} {file2} > {file3}
+combine {file} and {file2} into {file3} -> cat {file} {file2} > {file3}
+
+# -------------------------------------------------------------- permissions
+make {file} executable -> chmod +x {file}
+give execute permission to {file} -> chmod +x {file}
+make {file} read only -> chmod 444 {file}
+give full permission to {file} -> chmod 777 {file}
+show permissions of {file} -> ls -l {file}
+who owns {file} -> ls -l {file}
+show details of {file} -> stat {file}
+show file information of {file} -> stat {file}
+what type of file is {file} -> file {file}
+
+# --------------------------------------------------------- programming help
+compile {file} -> g++ {file} -o a.out
+compile {file} into {file2} -> g++ {file} -o {file2}
+build {file} -> g++ {file} -o a.out
+compile and run {file} -> g++ {file} -o a.out && ./a.out
+compile {file} and run it -> g++ {file} -o a.out && ./a.out
+run the program -> ./a.out
+run {file} -> ./{file}
+execute {file} -> ./{file}
+run python file {file} -> python3 {file}
+execute python script {file} -> python3 {file}
+check compiler version -> g++ --version
+which compiler is installed -> g++ --version
+show python version -> python3 --version
+where is command {word} -> which {word}
+find location of program {word} -> which {word}
+show manual for {word} -> man {word}
+how to use {word} -> man {word}
+
+# ------------------------------------------------------------------ archives
+compress folder {dir} -> tar -czf {dir}.tar.gz {dir}
+make archive of {dir} -> tar -czf {dir}.tar.gz {dir}
+extract {file} -> tar -xzf {file}
+unpack archive {file} -> tar -xzf {file}
+compress {file} -> gzip {file}
+decompress {file} -> gunzip {file}
+
+# ------------------------------------------------------- time and user info
+what time is it -> date
+show date and time -> date
+show current time -> date +%H:%M:%S
+what is todays date -> date +%Y-%m-%d
+show today date -> date +%Y-%m-%d
+who am i -> whoami
+show my username -> whoami
+what is my user name -> whoami
+show user id -> id
+
+# --------------------------------------------------------------- disk space
+show disk space -> df -h
+how much disk space is left -> df -h
+show free space -> df -h
+check storage -> df -h
+how much space does this folder use -> du -sh .
+show size of current folder -> du -sh .
+how big is folder {dir} -> du -sh {dir}
+show size of folder {dir} -> du -sh {dir}
+show size of each folder -> du -h --max-depth=1
+
+# ------------------------------------------------------ memory and processes
+show memory usage -> free -h
+how much memory is free -> free -h
+show ram usage -> free -h
+show running processes -> ps aux
+list processes -> ps aux
+what is running -> ps aux
+show my processes -> ps
+find process {word} -> ps aux | grep {word}
+is {word} running -> ps aux | grep {word}
+kill process {n} -> kill {n}
+stop process {n} -> kill {n}
+force kill process {n} -> kill -9 {n}
+
+# --------------------------------------------------------- system information
+how long has the system been running -> uptime
+show system uptime -> uptime
+show system information -> uname -a
+which operating system is this -> uname -a
+show kernel version -> uname -r
+show computer name -> hostname
+what is the hostname -> hostname
+how many cpu cores -> nproc
+show cpu information -> lscpu
+ping {word} -> ping -c 3 {word}
+check internet connection to {word} -> ping -c 3 {word}
+show environment variables -> env
+
+# ------------------------------------------------------- two steps in one go
+show files then show where i am -> ls && pwd
+show where i am and list files -> pwd && ls
+
+# -------------------------------------------------------------- screen, exit
+clear the screen -> clear
+clear screen -> clear
+clean the terminal -> clear
+exit the shell -> exit
+quit -> exit
+close the shell -> exit
+bye -> exit
+goodbye -> exit
+
+# ==================== learned examples are added below this line ====================
+give all the files -> ls
+give all files -> ls
+list and count -> ls | wc -l
